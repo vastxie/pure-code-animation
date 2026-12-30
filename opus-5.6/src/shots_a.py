@@ -13,12 +13,12 @@ def s1_cam(f):
     sx=key(f,(0,300),(12,298),(16,304),(20,316),(24,316),(28,300),(32,318),(39,310)); sy=key(f,(0,720),(10,694),(12,712),(16,728),(18,770),(20,790),(24,792),(28,800),(32,795),(39,800))
     return fit((0,0,0),0,key(f,(0,24),(12,25),(39,27)),2.2,float(ppu),float(sx),float(sy))
 def shot1(f):
-    from timing import hold; from s1 import body1,bg1; from stage import Stage; from shots_c import INK6,typed_cam; from mats import M
-    G=Geo(); cam=typed_cam(); s=Stage(G,cam); s.ink=INK6; h=hold(f); body1(s,h); P=params(bg1(f),L=(-.42,.48,.77),ink=INK6); P[0,M['boot_t'],3]=.045
+    from timing import hold,nudge; from s1 import body1,bg1; from stage import Stage; from shots_c import INK6,typed_cam; from mats import M
+    G=Geo(); cam=typed_cam(); s=Stage(G,cam); s.ink=INK6; h=hold(f); s.off=nudge(h); body1(s,h); P=params(bg1(f),L=(-.42,.48,.77),ink=INK6); P[0,M['boot_t'],3]=.045
     return G,cam,P,dict(sh_center=(0,0,1.),sh_rad=.6,lw=5.2,shadows=False)
 def shot2(f):
-    from timing import hold; from s2 import body2,bg2; from stage import Stage; from shots_c import INK6,typed_cam; from mats import M
-    G=Geo(); cam=typed_cam(); s=Stage(G,cam); s.ink=INK6; h=hold(f); body2(s,h); P=params(bg2(f),L=(-.42,.48,.77),ink=INK6); P[0,M['boot_t'],3]=.045
+    from timing import hold,nudge; from s2 import body2,bg2; from stage import Stage; from shots_c import INK6,typed_cam; from mats import M
+    G=Geo(); cam=typed_cam(); s=Stage(G,cam); s.ink=INK6; h=hold(f); s.off=nudge(h); body2(s,h); P=params(bg2(f),L=(-.42,.48,.77),ink=INK6); P[0,M['boot_t'],3]=.045
     return G,cam,P,dict(sh_center=(0,0,1.),sh_rad=.6,lw=5.2,shadows=False)
 def shot2_old(f):
     G=Geo(); cam=s2_cam(f); p=S2_POSE; kk=lambda *a:float(key(f,*a))

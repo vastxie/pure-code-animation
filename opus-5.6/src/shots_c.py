@@ -26,7 +26,7 @@ def shot7(f):
 # ============================================================ SHOT 8 : fist and open hand (f233-256)
 def shot8(f):
     from timing import hold,nudge; from s8 import body8,bg8; from stage import Stage
-    G=Geo(); cam=typed_cam(); s=Stage(G,cam); s.ink=INK7; body8(s,hold(f)); return G,cam,params(bg8(f),L=(-.42,.48,.77),ink=INK7),dict(sh_center=(0,0,1.),sh_rad=.6,lw=9.,shadows=False)
+    G=Geo(); cam=typed_cam(); s=Stage(G,cam); s.ink=INK7; s.off=nudge(hold(f)); body8(s,hold(f)); return G,cam,params(bg8(f),L=(-.42,.48,.77),ink=INK7),dict(sh_center=(0,0,1.),sh_rad=.6,lw=9.,shadows=False)
 
 def funnel(G,cam,o,el,di,R0,f):
     """wide ruffled sleeve mouth, dark lining visible inside"""

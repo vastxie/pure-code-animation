@@ -7,9 +7,13 @@
 *.jpeg
 *.blend
 *.blend1
+*.dylib
+*.so
 output.mp4
+rebuild.mp4
 verification.json
 temp/
+tmp/
 proof/
 out/
 work/

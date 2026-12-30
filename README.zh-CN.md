@@ -13,6 +13,7 @@
 > 原帖链接：
 > - 原版参考视频（Kling 4.5 Preview vs MAGI-2.5 对比）：https://x.com/vastxie/status/2137730660798550290
 > - 纯代码 1:1 复刻对比（`Opus 5.6` vs `Astra 6.3`）：https://x.com/vastxie/status/2137898430576083395
+> - 纯代码 24 秒拆解片与开源发布：https://x.com/vastxie/status/2138140976883569067
 
 ---
 
@@ -20,9 +21,9 @@
 
 | 目录 | 模型与模式 | 渲染技术栈 | 代码体积 | 状态 / 说明 |
 | :--- | :--- | :--- | :---: | :--- |
-| [`opus-5.6/`](./opus-5.6/) | **Claude Opus 5.6**（自主运行） | 基于 Blender 无头 `gpu` 模块手写的 **GLSL 延迟三渲二管线**（`2×` 超采样 `2160×3840 → 1080×1920`） | `~3.4 MB`（`108` 个 Python/GLSL 文件） | 运行约 19.5 小时时提取的快照版本（仍在继续跑，结束后更新） |
+| [`opus-5.6/`](./opus-5.6/) | **Claude Opus 5.6**（自主运行，约 34 小时） | 基于 Blender 无头 `gpu` 模块手写的 **GLSL 延迟三渲二管线**（`2×` 超采样 `2160×3840 → 1080×1920`，含轮廓动态笔压） | `~7.4 MB`（`138` 个 Python/GLSL 文件） | 自主运行完整终版源码 |
 | [`astra-6.3/`](./astra-6.3/) | **GPT-Astra 6.3**（默认模式，总耗时 41 分钟） | 纯 **C++20 + Cairo** CPU 2.5D 光栅化 + Python 程序合成拟音 | `~130 KB`（`16` 个 C++ 文件 + 脚本） | 推文中展示的完整 41 分钟原版源码 |
-| `astra-6.3-persistent/` *（待补入）* | **GPT-Astra 6.3**（持久模式） | *运行中* | — | 待持久模式跑完后补入 |
+| [`astra-6.3-persistent/`](./astra-6.3-persistent/) | **GPT-Astra 6.3**（持久模式，约 23 小时） | 零依赖自研 **C++17 原生赛璐璐光栅库（`ink.cpp`）+ Python（`ink.py`）**（`3×` 超采样、压感笔锋 `nib`、湿颜料表面张力 `relax`）+ 48 kHz 立体声程序拟音 | `~4.9 MB`（`310` 个 C++/Python 文件 + 脚本） | 持久模式完整有声终版源码 |
 
 *本仓库故意不附带 `ref.mp4`，以证明重建成片不需要任何原片像素。*
 
@@ -60,7 +61,7 @@ mkdir -p out
 ./encode.sh
 ```
 
-### 2. GPT-Astra 6.3（`astra-6.3/`，C++20 + Cairo）
+### 2. GPT-Astra 6.3 默认版（`astra-6.3/`，C++20 + Cairo）
 
 环境依赖：`clang++`（支持 C++20）、`cairo` 与 `pkg-config`、Python 3（`numpy`、`opencv-python`）、`ffmpeg` / `ffprobe`。
 
@@ -70,13 +71,30 @@ cd astra-6.3
 # 自动编译 src/main.cpp，渲染全部 497 帧并合成拟音 -> output.mp4，随后执行 verify.py 逐帧校验
 ```
 
+### 3. GPT-Astra 6.3 持久版（`astra-6.3-persistent/`，自研 C++17 原生光栅库 + Python）
+
+环境依赖：`clang++`（支持 C++17）、Python 3（`numpy`、`opencv-python`）、`ffmpeg` / `ffprobe`。
+
+```bash
+cd astra-6.3-persistent
+
+# 3 帧 + 立体声程序拟音快速验真
+./build.sh
+python3 -B film.py 0:3 -w 1080 -s 3 --png -o tmp/smoke
+python3 -B foley.py tmp/foley.wav
+
+# 全片 497 帧离线渲染 + 拟音封装 -> rebuild.mp4，随后校验
+JOBS=4 ./render.sh
+python3 -B verify.py rebuild.mp4 tmp/rebuilt
+```
+
 ---
 
 ## 客观技术边界说明
 
 这些工程均围绕这 13 个分镜的 1:1 极限复刻做了高度定向优化：
-- **底层渲染器**（`opus-5.6/src/rend.py` 的 GLSL 延迟三渲二 + 墨线边缘检测，以及 `astra-6.3/src/ink.h` 的 Cairo 2.5D 引擎）是完整自包含、可独立复用的；
-- **具体分镜与姿态模块**（`s1.py–s11e.py`、`fig*.py` 等）在编写阶段对照参考帧测量了坐标并做了大量分镜特化，不是“传一张新图就能自动生成新动画”的通用生成器。
+- **底层渲染器**（`opus-5.6/src/rend.py` 的 GLSL 延迟三渲二 + 墨线边缘检测、`astra-6.3/src/ink.h` 的 Cairo 2.5D 引擎，以及 `astra-6.3-persistent/atelier/ink.cpp` + `ink.py` 的自研 C++17 赛璐璐光栅引擎）是完整自包含、可独立复用的；
+- **具体分镜与姿态模块**（`s1.py–s11e.py`、`fig*.py`、`atelier/*.py` 等）在编写阶段对照参考帧测量了坐标并做了大量分镜特化，不是“传一张新图就能自动生成新动画”的通用生成器。
 
 本实验的核心目的是记录大模型在**长程自主工程决策、视觉自检挑错、程序化渲染与多轮换路迭代**上的能力边界，并把完整纯代码开放给所有人本地查验与复现。
 

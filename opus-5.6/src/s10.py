@@ -1,6 +1,6 @@
 """Shot 10 (f305-352): neck and head pull themselves out of the shoulders. Bodies: six key poses, blended in between; every head is its own drawing."""
 from stage import *
-PAN={305:0,306:281,307:427.8,308:547.8,309:633,310:708,311:764,312:809,313:842,314:870,315:893,316:912,318:942,320:966,324:1000,328:1026,334:1042,345:1047,352:1047}
+PAN={305:0,306:281,307:427.8,308:546.7,309:631.9,310:705.8,311:764,312:809,313:844,314:869,315:894,316:912,318:942,320:966,324:1000,328:1026,334:1042,345:1047,352:1047}
 def pan(f): return float(np.interp(f,list(PAN),list(PAN.values())))
 def ab(t,x0,y0,z): return '|'.join(' '.join(f'{x0+x/z:.1f},{y0+y/z:.1f}' for x,y in pt(p)) for p in t.split('|'))
 def abl(t,x0,y0,z): return ';'.join(ab(q.split('/')[0],x0,y0,z)+'/'+q.split('/')[1] for q in t.split(';'))

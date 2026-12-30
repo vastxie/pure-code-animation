@@ -13,6 +13,7 @@ Autonomous, zero-human-intervention pure-code recreations of a 20.7-second (`108
 > Original X threads:
 > - Reference Kling 4.5 Preview vs MAGI-2.5 comparison: https://x.com/vastxie/status/2137730660798550290
 > - Pure-code recreation comparison (`Opus 5.6` vs `Astra 6.3`): https://x.com/vastxie/status/2137898430576083395
+> - Live code breakdown & open-source release: https://x.com/vastxie/status/2138140976883569067
 
 ---
 
@@ -20,9 +21,9 @@ Autonomous, zero-human-intervention pure-code recreations of a 20.7-second (`108
 
 | Directory | Model & Mode | Rendering Stack | Code Size | Status / Notes |
 | :--- | :--- | :--- | :---: | :--- |
-| [`opus-5.6/`](./opus-5.6/) | **Claude Opus 5.6** (autonomous run) | Custom **GLSL deferred cel-shading pipeline** on Blender's headless `gpu` module (`2×` SSAA `2160×3840 → 1080×1920`) | `~3.4 MB` (`108` Python/GLSL files) | Snapshot captured ~19.5h into an ongoing autonomous run (will be updated once the run finishes) |
+| [`opus-5.6/`](./opus-5.6/) | **Claude Opus 5.6** (autonomous run, ~34h) | Custom **GLSL deferred cel-shading pipeline** on Blender's headless `gpu` module (`2×` SSAA `2160×3840 → 1080×1920`, dynamic silhouette pen pressure) | `~7.4 MB` (`138` Python/GLSL files) | Completed final autonomous run |
 | [`astra-6.3/`](./astra-6.3/) | **GPT-Astra 6.3** (default mode, 41 min total) | Pure **C++20 + Cairo** CPU 2.5D rasterizer + procedural Python foley audio | `~130 KB` (`16` C++ files + scripts) | Complete 41-minute run shown in the X post |
-| `astra-6.3-persistent/` *(upcoming)* | **GPT-Astra 6.3** (persistent mode) | *In progress* | — | Will be added once the persistent-mode run completes |
+| [`astra-6.3-persistent/`](./astra-6.3-persistent/) | **GPT-Astra 6.3** (persistent mode, ~23h) | Custom zero-dependency **C++17 native cel rasterizer (`ink.cpp`) + Python (`ink.py`)** (`3×` SSAA, tapered `nib`, wet-paint `relax`) + 48 kHz stereo procedural foley | `~4.9 MB` (`310` C++/Python files + scripts) | Completed final persistent-mode run |
 
 *`ref.mp4` is intentionally omitted from this repo to prove zero reference pixels are required to rebuild the animations.*
 
@@ -60,7 +61,7 @@ mkdir -p out
 ./encode.sh
 ```
 
-### 2. GPT-Astra 6.3 (`astra-6.3/`, C++20 + Cairo)
+### 2. GPT-Astra 6.3 Default (`astra-6.3/`, C++20 + Cairo)
 
 Prerequisites: `clang++` (C++20), `cairo` + `pkg-config`, Python 3 (`numpy`, `opencv-python`), `ffmpeg` / `ffprobe`.
 
@@ -70,13 +71,30 @@ cd astra-6.3
 # Compiles src/main.cpp, renders all 497 frames + procedural foley -> output.mp4, and runs verify.py
 ```
 
+### 3. GPT-Astra 6.3 Persistent (`astra-6.3-persistent/`, C++17 native rasterizer + Python)
+
+Prerequisites: `clang++` (C++17), Python 3 (`numpy`, `opencv-python`), `ffmpeg` / `ffprobe`.
+
+```bash
+cd astra-6.3-persistent
+
+# Quick 3-frame + procedural stereo foley smoke test
+./build.sh
+python3 -B film.py 0:3 -w 1080 -s 3 --png -o tmp/smoke
+python3 -B foley.py tmp/foley.wav
+
+# Full 497-frame offline render + stereo foley -> rebuild.mp4, then verify
+JOBS=4 ./render.sh
+python3 -B verify.py rebuild.mp4 tmp/rebuilt
+```
+
 ---
 
 ## Honest Technical Scope
 
 These projects were optimized strictly for 1:1 recreation of the 13 shots in the reference clip:
-- The **rendering engines** (`opus-5.6/src/rend.py` deferred GLSL cel-shader + ink edge detection, and `astra-6.3/src/ink.h` Cairo 2.5D engine) are self-contained and reusable.
-- The **shot/pose modules** (`s1.py–s11e.py`, `fig*.py`, etc.) are heavily specialized to those 13 shots (with coordinates measured against reference frames during authoring) rather than a drop-in general animation generator.
+- The **rendering engines** (`opus-5.6/src/rend.py` deferred GLSL cel-shader + ink edge detection, `astra-6.3/src/ink.h` Cairo 2.5D engine, and `astra-6.3-persistent/atelier/ink.cpp` + `ink.py` custom C++17 cel rasterizer) are self-contained and reusable.
+- The **shot/pose modules** (`s1.py–s11e.py`, `fig*.py`, `atelier/*.py`, etc.) are heavily specialized to those 13 shots (with coordinates measured against reference frames during authoring) rather than a drop-in general animation generator.
 
 The goal of this benchmark is to test long-horizon autonomous coding, visual self-critique, and procedural rendering — and to let anyone inspect and run the pure source code locally.
 

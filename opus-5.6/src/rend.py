@@ -65,7 +65,7 @@ void main(){
   float sd = texelFetch(tg0, ivec2(gl_FragCoord.xy),0).w;
   if(vD > sd + vS.z) discard;
   float c = clamp(vS.y*(1.0-abs(vS.x))+0.5,0.0,1.0)*vC.a;
-  o = vec4(vC.rgb*c, c);
+  o = vec4(vC.rgb*c, c); o1 = vec4(vS.z>1.5e6 ? c : 0.0);      // bias 2e6: paint in the air, hides the ink of what lies behind it
 }"""
 
 QUAD_VS = "void main(){ gl_Position=vec4(pos.xy,0.0,1.0); uv=pos.xy*0.5+0.5; }"
@@ -115,6 +115,7 @@ void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec3 b=vec3(0);
 
 COMP_FS = NOISE + """
 vec4 P(int r,int m){ return texelFetch(tpar, ivec2(m,r),0); }
+float bgt=1.0;      // paper texture of the backdrop at this pixel
 vec3 background(vec2 px){ // px in 1080x1920, y down
   vec4 b0=P(20,0), b1=P(20,1), b2=P(20,2), b3=P(20,3), b4=P(20,4);
   float seed=b1.w;
@@ -134,7 +135,7 @@ vec3 background(vec2 px){ // px in 1080x1920, y down
   float m1=fbm(px/26.0+seed*5.0), m2=vn(px*vec2(0.42,0.16)+seed)+vn(px*vec2(0.13,0.45)-seed);
   float m3=fbm(px/90.0-seed*2.0);
   float d1=fbm(vec2(px.x*0.9+px.y*0.5, px.y*0.35-px.x*0.2)/9.0+seed);
-  c*=1.0+(m1-0.5)*0.10+(m2-1.0)*0.040+(m3-0.5)*0.09+(d1-0.5)*0.07;
+  bgt=1.0+(m1-0.5)*0.10+(m2-1.0)*0.040+(m3-0.5)*0.09+(d1-0.5)*0.07; c*=bgt;
   c+=vec3(-0.002,0.0,0.006)*(m3-0.5)*2.0;
   if(b1.z>0.0) c+=vec3(0.016,-0.005,0.004)*(fbm(px/210.0+seed*4.0)-0.5);      // patches leaning to violet or to teal
   // contact shadows
@@ -187,11 +188,17 @@ void main(){
   }
   vec4 ov=texelFetch(tov,ip,0);
   col=col*(1.0-ov.a)+ov.rgb*mot;
+  // palette: small corrections round typed colours (rows 26/27 and 28/29, blended by row 30), found for the colour without its paper texture
+  { float tx=(g1.y<0.5)?mix(bgt,mot,ov.a):mot; vec3 q=col/tx, dg=vec3(0.0);
+    for(int k=0;k<2;k++){ float u=P(30,0)[k]; if(u<=0.0) continue; vec3 d=vec3(0.0); float n=0.0;
+      for(int i=0;i<30;i++){ vec4 g=P(26+2*k,i); if(g.w<=0.0) break; vec3 e=q-g.rgb; float w=exp(-dot(e,e)*g.w); d+=w*P(27+2*k,i).rgb; n+=w; }
+      dg+=u*d/max(n,1.0); }
+    col+=dg*tx; }
   // ink
   float cov=0.0; vec3 ink=vec3(0.07,0.055,0.05);
-  float wmod=0.82+0.42*fbm(px/46.0+seed*9.0);
+  float wmod=(0.82+0.42*fbm(px/46.0+seed*9.0))*texture(tfld,px/vec2(1080.0,1920.0)).r;      // tfld: pen pressure along the silhouettes
   ivec2 lim=textureSize(tedge,0)-1;
-  int R=int(glob.w+1.5);
+  int R=int(glob.w*glob.x+1.5);
   float bestm=0.0, besti=0.0;
   for(int j=-R;j<=R;j++) for(int i=-R;i<=R;i++){
     vec3 ed=texelFetch(tedge, clamp(ip+ivec2(i,j),ivec2(0),lim),0).xyz;
@@ -199,10 +206,13 @@ void main(){
       if(c>cov){cov=c;bestm=ed.y;besti=ed.z;} }
   }
   if(cov>0.0){ int mm=int(bestm*255.0+0.5); vec3 ic=P(4,mm).rgb; ink=mix(P(8,mm).rgb, ic, besti); 
-     col=mix(col,ink,cov*0.96); }
+     col=mix(col,ink,cov*0.96*(1.0-texelFetch(tcv,ip,0).r)); }
   // glow
-  for(int i=0;i<2;i++){ vec4 g=P(23,i); if(g.w>0.0){ float r=length(px-g.xy)/g.z; vec3 gc=P(24,i).rgb;
-     float k=exp(-r*r*2.2)*g.w; col=1.0-(1.0-col)*(1.0-gc*k); } }
+  float hk=0.0; vec3 hc=vec3(0.0);
+  for(int i=0;i<8;i++){ vec4 g=P(23,i); if(g.w>0.0){ vec4 gc=P(24,i); float r=length(px-g.xy);
+     if(gc.w>0.0){ float k=exp(-max(r-g.z,0.0)/gc.w)*g.w; if(k>hk){ hk=k; hc=gc.rgb; } }      // halo round a disc: on the backdrop only
+     else { r/=g.z; float k=exp(-r*r*2.2)*g.w*(0.12+0.88*smoothstep(0.12,0.32,max(col.r,max(col.g,col.b)))); col=1.0-(1.0-col)*(1.0-gc.rgb*k); } } }
+  if(hk>0.0) col=1.0-(1.0-col)*(1.0-hc*hk*((g1.y<0.5)?1.0:0.10));
   // overall paper grain
   col*=1.0+(vn(px*0.9+seed)-0.5)*0.012;
   o=vec4(clamp(col,0.0,1.0),1.0);
@@ -224,12 +234,12 @@ class Renderer:
             push=[('MAT4','VP'),('MAT4','V'),('MAT4','LVP'),('VEC4','eye'),('VEC4','fwd')], samplers=[('FLOAT_2D','shm')])
         s.sh_shadow = _mk("shadow", [('VEC3','pos')], [], [('VEC4','o')], SHADOW_VS, SHADOW_FS, push=[('MAT4','VP')])
         s.sh_ov = _mk("ov", [('VEC3','pos'),('VEC4','col'),('VEC3','ac')],
-            [('smooth','VEC4','vC'),('no_perspective','VEC3','vS'),('smooth','FLOAT','vD')], [('VEC4','o')], OV_VS, OV_FS, samplers=[('FLOAT_2D','tg0')])
+            [('smooth','VEC4','vC'),('no_perspective','VEC3','vS'),('smooth','FLOAT','vD')], [('VEC4','o'),('VEC4','o1')], OV_VS, OV_FS, samplers=[('FLOAT_2D','tg0')])
         q = [('VEC2','pos')]; uvi=[('smooth','VEC2','uv')]
         s.sh_edge = _mk("edge", q, uvi, [('VEC4','o')], QUAD_VS, EDGE_FS, push=[('VEC4','glob')],
                         samplers=[('FLOAT_2D','tg0'),('FLOAT_2D','tg1'),('FLOAT_2D','tpar')])
         s.sh_comp = _mk("comp", q, uvi, [('VEC4','o')], QUAD_VS, COMP_FS, push=[('VEC4','glob')],
-                        samplers=[('FLOAT_2D','tg0'),('FLOAT_2D','tg1'),('FLOAT_2D','tg2'),('FLOAT_2D','tov'),('FLOAT_2D','tedge'),('FLOAT_2D','tpar')])
+                        samplers=[('FLOAT_2D','tg0'),('FLOAT_2D','tg1'),('FLOAT_2D','tg2'),('FLOAT_2D','tov'),('FLOAT_2D','tedge'),('FLOAT_2D','tpar'),('FLOAT_2D','tcv'),('FLOAT_2D','tfld')])
         s.sh_down = _mk("down", q, uvi, [('VEC4','o')], QUAD_VS, DOWN_FS, push=[('VEC4','ip')], samplers=[('FLOAT_2D','tsrc')]); s.ink=(.133,0.)      # inks darker than ink[0] sink by the power ink[1]
         T = lambda f, sz=(W,H): GPUTexture(sz, format=f)
         s.g0,s.g1,s.g2 = T('RGBA32F'),T('RGBA32F'),T('RGBA8')
@@ -237,7 +247,7 @@ class Renderer:
         s.fb = GPUFrameBuffer(depth_slot=s.dep, color_slots=[s.g0,s.g1,s.g2])
         s.tsh = T('R32F',(SHM,SHM)); s.dsh=T('DEPTH_COMPONENT32F',(SHM,SHM))
         s.fbsh = GPUFrameBuffer(depth_slot=s.dsh, color_slots=[s.tsh])
-        s.tov = T('RGBA16F'); s.fbov=GPUFrameBuffer(color_slots=[s.tov])
+        s.tov = T('RGBA16F'); s.tcv = T('RGBA16F'); s.fbov=GPUFrameBuffer(color_slots=[s.tov,s.tcv])
         s.ted = T('RGBA16F'); s.fbed=GPUFrameBuffer(color_slots=[s.ted])
         s.tc = T('RGBA16F'); s.fbc=GPUFrameBuffer(color_slots=[s.tc])
         s.out = T('RGBA8',(OW,OH)); s.fbo=GPUFrameBuffer(color_slots=[s.out])
@@ -293,8 +303,9 @@ class Renderer:
                 b=s.batch([('pos',3),('col',4),('ac',3)],[P,C,S],OF); b.draw(sh); gs.blend_set('NONE')
         with s.fbc.bind():
             gs.viewport_set(0,0,W,H)
-            sh=s.sh_comp; sh.bind(); sh.uniform_float('glob',glob)
-            for n,t in (('tg0',s.g0),('tg1',s.g1),('tg2',s.g2),('tov',s.tov),('tedge',s.ted),('tpar',pt)): sh.uniform_sampler(n,t)
+            fd=getattr(scene,'field',None); fd=np.ones((2,2),np.float32) if fd is None else fd; tf=GPUTexture((fd.shape[1],fd.shape[0]),format='R32F',data=Buffer('FLOAT',fd.size,fd.astype(np.float32).ravel())); tf.filter_mode(True); tf.extend_mode('EXTEND')
+            sh=s.sh_comp; sh.bind(); sh.uniform_float('glob',(float(max(1.,fd.max())),*glob[1:])); sh.uniform_sampler('tfld',tf)
+            for n,t in (('tg0',s.g0),('tg1',s.g1),('tg2',s.g2),('tov',s.tov),('tedge',s.ted),('tpar',pt),('tcv',s.tcv)): sh.uniform_sampler(n,t)
             s.quad.draw(sh)
         with s.fbo.bind():
             gs.viewport_set(0,0,OW,OH)

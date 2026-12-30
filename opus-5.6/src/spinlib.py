@@ -7,9 +7,11 @@ MAT_={'H':'hairm','S':'skin','C':'coat','N':'lining','W':'blouse','K':'corset','
 SHD_={'H':H1,'S':SHS,'C':SHC,'N':CD,'W':(.80,.768,.728),'K':(.40,.30,.26),'T':(.86,.82,.78),'B':ORS,'P':(.600,.345,.265),'G':(.800,.610,.300),'R':(.850,.790,.700),'O':SHB,'X':(.640,.420,.335),'V':(.900,.850,.770)}
 def pt(t): return [tuple(float(v) for v in q.split(',')) for q in t.split()]
 class Spin:
-    def __init__(s,G,cam,A,dc,sw=2.7): s.G,s.cam,s.A,s.dc,s.sw=G,cam,A,dc,sw; s.d=.20; s.hl=None; s.at(0,0,1.); s.p=None
+    def __init__(s,G,cam,A,dc,sw=2.7): s.G,s.cam,s.A,s.dc,s.sw=G,cam,A,dc,sw; s.d=.20; s.hl=None; s.at(0,0,1.); s.p=None; Spin.last=s
     def at(s,x0,y0,z): s.o=np.array([x0,y0],float); s.z=z; return s
     def m(s,P): return np.asarray(P,float)/s.z+s.o
+    def mo(s,S,ink=None): return [s.m(q) for q in S]      # a closed outline in pieces / an open stroke (Stage lets them run out of the picture)
+    def ms(s,P): return s.m(P)
     def pen(s,k,st=.010):
         s.d-=st; s.p=pen(s.G,s.cam,s.A,1.,s.dc+s.d,MAT_[k],getattr(s,'ik',INK_).get(k,INK_[k]),SHD_[k],s.sw,None,s.hl if k=='H' else None,.0022)
         if k=='H' and s.hl is None: s.hl=s.p.line
@@ -22,17 +24,19 @@ class Spin:
             if gap and (C[i]>0)==(C[j]>0): q=q+[e]; gap=False      # corner reached by the piece itself
             if len(q)>1: S.append(q); K_.append(C[i])
             if gap: S.append([q[-1],e]); K_.append(0.)
-        p.area([s.m(q) for q in S],w=w,b=b,ct=K_,step=5.); return s
+        n0=len(s.G.O); R=s.mo(S,K_); p.area(R,w=w,b=b,ct=K_,step=5.); s.G.outl=getattr(s.G,'outl',[])+[it for it in s.G.O[n0:] if it[0]=='s']      # contour ink, see touch
+        if k=='S': s.PS=getattr(s,'PS',[])+[np.vstack(R)]
+        return s
     def hole(s,t,ct=None,w=1.1):
         """a gap between strands: the picture ground shows through (line id 0 = nothing drawn here)"""
         p=s.pen('H',.004); keep=p.line; p.line=0; g=[pt(q) for q in t.split('|')]; n=len(g); C=[1.]*n if ct is None else [int(c) if c in '01' else int(c)/10 for c in ct]; C+=[C[-1]]*(n-len(C))
-        p.area([s.m(q+([g[(i+1)%n][0]] if q[-1]!=g[(i+1)%n][0] else [])) for i,q in enumerate(g)],w=w,b=.2,ct=C,step=5.); p.line=keep; return s
+        p.area(s.mo([q+([g[(i+1)%n][0]] if q[-1]!=g[(i+1)%n][0] else []) for i,q in enumerate(g)],C),w=w,b=.2,ct=C,step=5.); p.line=keep; return s
     def l(s,t,w=.8,col=None,tap=(.35,.35),z=4.,a=1.):
         if col is None and s.p.mat=='hairm_t': col=(.33,.25,.175)        # strands inside the hair: a lighter brown than its outline
         for q in t.split(';'):
             q=q.strip()
             if not q: continue
-            q,ww=(q.split('/')+[None])[:2] if '/' in q else (q,None); s.p.i(s.m(pt(q)),float(ww) if ww else w,z,tap,a=a,col=col)
+            q,ww=(q.split('/')+[None])[:2] if '/' in q else (q,None); s.p.i(s.ms(pt(q)),float(ww) if ww else w,z,tap,a=a,col=col)
         return s
     def s(s_,t,col=None,a=.9,tp=(.3,.3),e=(1,1),z=1.):
         for q in t.split(';'): L,R=q.split('|'); soft(s_.p,s_.m(pt(L)),s_.m(pt(R)),z,col or s_.p.shade,a,tp,e)

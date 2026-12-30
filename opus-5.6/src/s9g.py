@@ -10,9 +10,9 @@ def swash(s,sheet,t,ct='1',w=1.,pink=None):
 def FJ(s,col,a,soft,*parts):
     """one fill whose outline runs over several sheets"""
     s.at(0,0,1.); s.fill(ja(*parts),col,a,soft)
-def flecks(s,sheet,*ts,col=(.985,.965,.95),a=1.):
+def flecks(s,sheet,*ts,col=(.985,.998,1.012),a=1.):
     s.at(0,0,1.)
-    for t in ts: s.fill(ja((sheet,t)),col,a,0,step=2.5,bias=1e6)
+    for t in ts: rim_(s,ja((sheet,t)),min(1.,a)); s.fill(ja((sheet,t)),col,a,0,step=2.5,bias=1e6)
 # ---- still 270
 def back270(s):
     on(s); q=HB

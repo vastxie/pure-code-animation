@@ -1,3 +1,4 @@
+from timing import PENK
 import os
 from common import *; from parts_coat import *; from parts_girl import *; from cloth12 import coat12
 from hair_burst import *; from fig13 import settled
@@ -5,6 +6,7 @@ def lk(f,*k):
     """smooth key interpolation of vectors"""
     t=np.array([x[0] for x in k],float); V=np.array([np.ravel(x[1]) for x in k],float); return np.array([float(key(f,*[(a,b) for a,b in zip(t,V[:,j])])) for j in range(V.shape[1])]).reshape(np.shape(k[0][1]))
 def shot9(f):
+    if f>=300: f=302      # the last frames of the shot stand still
     from s9 import body9,LW9,shadow9,bg9; from stage import Stage; from timing import nudge
     G=Geo(); cam=fit((0,0,1.),0,0,1.7,3400,300,533.3); h=max(f-(f%2),258); s=Stage(G,cam,LW9(f)); s.off=nudge(h); body9(s,h)
     P=params(bg9(f),L=(-.42,.48,.77),shadows=shadow9(f))
@@ -43,21 +45,23 @@ CROSS=dict(eR=np.array([-.150,-.085,1.020]),wR=np.array([.080,-.205,1.052]),eL=n
 def swirl_disp(a,k,m,ph,mask):
     return lambda th,h:a*mask(th,h)*(np.abs(np.sin(k*th*.5+m*h+ph))**.8-.45+.35*np.sin(3*th+5*h+ph))
 def shot10(f):
+    from timing import hold
+    if f>=335: f=hold(f)
     """neck and head; stills typed in s10.py / s10h.py, the camera only slides"""
     from s10 import pan; from s10h import HEAD10; from stage import Stage
-    G=Geo(); kk=lambda *a:float(key(f,*a)); cam=fit((0,0,1.),0,0,1.7,3400,300-(3.5/K if f==309 else 0),533.3+(pan(f)-1047)/2)
+    G=Geo(); kk=lambda *a:float(key(f,*a)); cam=fit((0,0,1.),0,0,1.7,3400,300+{309:-1.5,313:-1.5,314:0.,315:0.}.get(f,0)/K,533.3+(pan(f)-1047)/2)
     h=f if f in HEAD10 else (342 if 342<=f<345 else 345 if f>=345 else max(f-(f%2),305))
-    s=Stage(G,cam); s.vo=np.array([0,0.]); s.aw=dict(W=.74,C=.62,N=.7,K=.8); s.ik=dict(W=(.085,.06,.055))
+    from timing import nudge; s=Stage(G,cam); s.off=nudge(h); s.vo=np.array([0,0.]); s.aw=dict(W=.74,C=.62,N=.7,K=.8); s.ik=dict(W=(.085,.06,.055))
     if h<310:
-        from s10a import bust306; s.sw=4.6; s.lk=.85; bust306(s,h)
+        from s10a import bust306; s.sw=4.6*PENK[0]; s.lk=.85; bust306(s,h)
     elif h<316:
-        from s10b import bust10,collar10; from s10g import GOO; s.sw=4.6; s.lk=.85; bust10(s,h); GOO[h](s); collar10(s,h)
+        from s10b import bust10,collar10; from s10g import GOO; s.sw=4.6*PENK[0]; s.lk=.85; bust10(s,h); GOO[h](s); collar10(s,h)
     elif h==316:
-        from s10c import stillD; from s10g import GOO; s.sw=4.6; s.lk=.85; stillD(s,h,GOO[h])
+        from s10c import stillD; from s10g import GOO; s.sw=4.6*PENK[0]; s.lk=.85; stillD(s,h,GOO[h])
     elif 322<=h<336:
-        from s10e import bodyE,collarE; from s10f import HEADF; s.sw=4.6; s.lk=.85; bodyE(s,h); HEADF[h](s); collarE(s,h)
+        from s10e import bodyE,collarE; from s10f import HEADF; s.sw=4.6*PENK[0]; s.lk=.85; bodyE(s,h); HEADF[h](s); collarE(s,h)
     else:
-        from s10i import stillF; from s10g import GOO; from s10f import HEADF; s.sw=4.6; s.lk=.85; stillF(s,h,GOO.get(h) or HEADF[h])
+        from s10i import stillF; from s10g import GOO; from s10f import HEADF; s.sw=4.6*PENK[0]; s.lk=.85; stillF(s,h,GOO.get(h) or HEADF[h])
     par=params(dict(y=kk((305,1300),(308,2050),(345,2150)),up=700,dn=300,wob=200,seed=10.,k=.55),L=(-.42,.46,.78))
     from mats import M; par[4,M['blouse_t'],:3]=(.035,.027,.027)      # the frills are drawn in full black
     return G,cam,par,dict(sh_center=(0,0,1.),sh_rad=.6,lw=4.2)
@@ -70,9 +74,10 @@ def hswirl(G,H,d,f,n,ear=True):
         P=P+nrm(P-np.array([0,0,.13]))*(d(th,h)+.0012)[:,None]; G.stroke(H(P),2.1 if i%3 else 6.5,(.62,.38,.31) if i%3 else (1,1,1),taper=(.4,.5),bias=.010)
 # ============================================================ SHOT 11 : the face is engraved, painted and lit (f353-400)
 def shot11(f):
-    from s11 import face11,Z_,D_,CX,CY; from timing import hold; from stage import Stage
-    G=Geo(); r=Z_(f)/Z_(hold(f)); cam=fit((0,0,1.),0,0,1.7,3400*r,CX/2+r*(300-CX/2),CY/2+r*(533.3-CY/2)+(D_(f)-D_(hold(f)))*.9/K); s=Stage(G,cam); s.vo=np.array([0,0.]); face11(s,f)      # the zoom glides on between two drawings
-    par=params(dict(y=2050,up=900,dn=300,wob=200,seed=11.,k=.95),L=(-.30,.52,.80))
+    if f>=365: from timing import hold; f=hold(f)      # the zoom has come to rest: held frames stand still
+    from s11 import face11,Z_,D_,CX,CY; from s11s import glow11; from timing import hold,nudge; from stage import Stage
+    G=Geo(); r=Z_(f)/Z_(hold(f)); cam=fit((0,0,1.),0,0,1.7,3400*r,CX/2+r*(300-CX/2),CY/2+r*(533.3-CY/2)+(D_(f)-D_(hold(f)))*.9/K); s=Stage(G,cam); s.vo=np.array([0,0.]); s.off=nudge({377:376,381:380}.get(hold(f),hold(f))); face11(s,f)      # the zoom glides on between two drawings
+    par=params(dict(y=2050,up=900,dn=300,wob=200,seed=11.,k=.95),L=(-.30,.52,.80),glow=glow11(f))
     return G,cam,par,dict(sh_center=(0,0,1.),sh_rad=.6,lw=4.2)
 # ============================================================ SHOT 12 : hair (f401-436)
 # head pose per key drawing, solved from facial landmarks: yaw pitch roll x y | nose dx, z-stretch, mouth dx, nose dz, mouth dz
@@ -80,12 +85,13 @@ POSE12={401:(0,0,0,301.5,660,0,1.02,.001,.001,.001),402:(0,0,0,301.5,749.5,0,1.0
     408:(-6.9,-4.2,1.1,306.1,921.3,-0.0034,1.068,0.0027,0.0065,0.0046),410:(-9,-11.7,2.4,290.6,950.3,-0.0133,1.151,-0.0010,0.0106,0.0082),412:(-13.8,-13.8,1.1,293.4,955.1,-0.0160,1.174,-0.0008,0.0117,0.0091),414:(-16.7,-8.8,-2.6,289.6,949.7,-0.0228,1.101,0.0003,0.0070,0.0042),416:(-8.9,1.2,-4.1,294.0,910.5,-0.0160,0.963,-0.0006,0.0003,0.0010),
     418:(1.9,9.5,-0.1,315.1,845.9,0.0038,0.816,0.0001,-0.0007,-0.0004),420:(8.6,3.4,1.3,327.7,801.3,0.0176,0.941,0.0014,0.0017,0.0021),422:(17,-6.,3.9,313,790.5,0.0200,1.035,-0.0005,0.0052,0.0033),424:(17,-9,4.3,317,792.5,.0207,1.06,0,.0060,.0033),428:(17.2,-10.,4.6,316.5,792,.021,1.07,.0,.007,.0036),436:(17.3,-10.7,5.1,316.1,793.4,0.0208,1.083,0.0002,0.0079,0.0038)}
 NOHAIR=bool(os.environ.get('NOHAIR'))
+PEN12={416:(.85,.80),420:(.80,.78),422:(.68,.70),424:(.58,.66),426:(.70,.74),428:(.62,.70),430:(.76,.80),432:(.80,.85),434:(.80,.85),436:(.80,.85)}      # pen width of hair outlines and strands per still, matched to the reference
 def shot12_end(f):
     """last drawings of the shot, typed in fig436.py; sheet coordinates are screen coordinates"""
     from fig436 import figure436,INK12; from figs12 import FIG; from timing import PAN; from stage import Stage; from shots_c import typed_cam
-    G=Geo(); cam=typed_cam(f); s=Stage(G,cam,3.45); s.vo=np.array([0,0.]); s.lk=.85; s.ink=INK12; dy=PAN.get(f,(0,0))[1]
+    G=Geo(); cam=typed_cam(f); s=Stage(G,cam,3.45); s.vo=np.array([0,0.]); s.ink=INK12; hw,s.lk=PEN12.get(f-f%2,(1.,.85)); s.aw={'H':hw}; dy=PAN.get(f,(0,0))[1]
     if dy<-6: s.wqs=lambda Q,d=np.array(PAN[f])/.9:Q+d; s.wq=lambda Q,d=np.array(PAN[f])/.9:Q+d+np.stack([0*Q[...,1],np.maximum(0,Q[...,1]-2080)*(12-dy/.9)/60],-1)      # the framing glides up: the lowest part of the body runs on below the edge
-    e=f if f in FIG else f-f%2; FIG[e](s) if e in FIG else figure436(s,e)
+    e=f if f in FIG else f-f%2; from timing import nudge; s.off=nudge(e); FIG[e](s) if e in FIG else figure436(s,e)
     par=params(dict(y=2300,up=700,dn=400,wob=200,seed=12.,k=.5),L=(-.08,.27,.96),ink=INK12)
     return G,cam,par,dict(sh_center=(0,0,1.),sh_rad=.6,lw=4.2,shadows=False)
 END12=int(os.environ.get('END12','401'))
@@ -118,6 +124,8 @@ def s13_cam(f):
     if f in PAN: sx=I_(SX13[0],SX13[1],h)+PAN[f][0]/K; sy=s13_y(h)+PAN[f][1]/K      # measured glide of the framing
     return fit((0,0,1.302),yaw,I_([437,454,496],[1,5,6.5]),3.0,I_([437,454,466,496],[925,915,908,900],h),sx,sy),yaw
 def shot13(f):
+    from timing import hold
+    f=490 if f>=487 else hold(f) if f>=476 else f      # held frames stand still at the end
     G=Geo(); cam,yaw=s13_cam(f); I_=lambda xs,ys:float(np.interp(f,xs,ys)); kk=lambda *a:float(key(f,*a)); t=f-437
     hy=I_([437,440,442,444,446,448,450,452,454,457,460],[-20,-10,-18,-22,-24,-22,-16,-10,-6,-2,0]); hr=kk((450,0),(454,-4),(462,-5),(468,0)); fr=kk((437,1),(450,1),(466,0))
     # arms float out, then settle by the hips
@@ -138,13 +146,14 @@ def shot13(f):
     p=dict(eL=eL,eR=eR,wL=wL,wR=wR,RL=RL,RR=RR,handL=ho,handR=ho,kL=kL,aL=aL,kR=kR,aR=aR,footpL=fpL,footpR=fpR,head=True,hyaw=hy,hroll=hr,face=fc,hair=hs,sw_tilt=kk((437,-26),(446,-30),(452,-24),(456,-12),(460,1),(466,10),(472,13)),sw_c=(kk((452,.118),(466,.165),(472,.170)),kk((452,-.095),(466,-.075)),kk((452,.915),(466,.895))),ck=ck,back_z=1.150,vox=.0032,hs=.80,shw=.086,sr=(.037,.041,.047,.052),puff=.006,bag=.6,lean=kk((437,-2),(456,0)))
     if f>=468: p.update(coat=False,collar=False,frills=True,slip=.080)
     from spin13 import SPIN
-    FIN=f>=458 or f in SPIN
+    from timing import SPLIT
+    FIN=f>=458 or f in SPIN or f in SPLIT
     if FIN: s13_settled(G,cam,f)
     else: X,H=girl(G,p)
     if FIN: pass
     elif f>=468: s13_coat(G,f,sl)
     aL_,aR_=aL,aR; q=cam.pix(np.array([[(aL_[0]+aR_[0])/2,(aL_[1]+aR_[1])/2,0.]]))[0]; k_=I_([448,456],[0,1]); k_=k_*I_([467,474,479],[.42,.62,.85]); shd=[(q[0]+170,q[1]-24,280,34,.32*k_,-.10),(q[0]+24,q[1]-2,125,20,.30*k_,-.05)] if k_>0 and f<479 else [(q[0]+230,q[1]-20,330,30,.30,-.06),(q[0]+10,q[1]+2,130,18,.32,-.03)] if f>=479 else []
-    if f not in SPIN: s13_trail(G,cam,f)
+    if f not in SPIN and f not in SPLIT: s13_trail(G,cam,f)
     par=params(dict(y=I_([437,440,443,446,449,452,455,459,466,496],[2300,2150,1950,1780,1720,1560,1450,1400,1300,1290]),up=470,dn=390,tail=420,wob=150,seed=13.,k=1.),L=(-.42,.48,.77),shadows=shd)
     return G,cam,par,dict(sh_center=(0,0,.80),sh_rad=1.0,lw=4.3 if f>=458 and not os.environ.get('OLD490') else 3.2)
 def s13_fit(cam):
@@ -153,13 +162,17 @@ def s13_fit(cam):
 S13KEY={470:472,473:474,476:476,478:478,480:480,482:482}      # held drawing -> still from which its coat was read
 S13SWAY={470:((-24,-20),(22,-18)),473:((2,3),(30,-25)),476:((10,7),(14,-16)),478:((4,4),(8,-10)),480:((2,2),(6,-7)),482:((-1,-1),(-1,-3))}
 def s13_settled(G,cam,f):
+    from timing import nudge
     from fig13 import A490,settled
     A,s=s13_fit(cam); dc=float(cam.project(np.array([[0,0,1.0]]))[0,2]); at=lambda g:s13_fit(s13_cam(g)[0])[0]
     if f<458:
         from turn13 import TURN,ribbons,SWT
+        from timing import SPLIT,PAN
+        if f in SPLIT:                       # the paint is one drawing ahead of the figure
+            from stage import Stage; b=SPLIT[f]; g=nudge(b); d=np.array(PAN[f],float)/.9; s=Stage(G,cam,SWT.get(b,2.65),dc); s.off=None; ribbons(s,f); s.one=None; s.off=lambda Q:(g(Q) if g else Q)+d; TURN[b](s); return
         if f in TURN:
             from stage import Stage
-            s=Stage(G,cam,SWT.get(f,2.65),dc); ribbons(s,f); s.one=None; TURN[f](s); return
+            from timing import nudge; s=Stage(G,cam,SWT.get(f,2.65),dc); s.off=nudge(f); ribbons(s,f); s.one=None; TURN[f](s); return
         from spin13 import spin
         spin(G,cam,f,A490,dc); return
     if f<470:
@@ -167,12 +180,16 @@ def s13_settled(G,cam,f):
             from fig13b import moving,KEYF
             moving(G,cam,f,at(KEYF[f]),A,dc); return
         from fig468 import moving2,KEYF; from stage import Stage
-        moving2(Stage(G,cam,2.65,dc),G,cam,f,at(KEYF[f]),A,dc); return
+        S_=Stage(G,cam,2.65,dc); S_.off=nudge(f); moving2(S_,G,cam,f,at(KEYF[f]),A,dc); return
     if not os.environ.get('OLD490'):
         from fig490 import figure; from stage import Stage
-        from fig490 import floor490,floor484; S_=Stage(G,cam,2.65,dc); S_.A=A; S_.d=.26; S_.lk=1.
+        from fig490 import floor490,floor484; S_=Stage(G,cam,2.65,dc); S_.off=nudge(f); S_.A=A; S_.d=.26; S_.lk=1.
         if f in S13KEY: settled(G,cam,A,s,dc,parts=('coat',),coat=(S13KEY[f],A490+(A-at(S13KEY[f])),1.))
         else: (floor490 if f>=487 else floor484)(S_)
+        if f in (470,473):         # just landed: own drawing of the hair, belts / pouch / sword bent to their places
+            from hair470 import hair47,lockwarp; from fig13b import TPS; from land13 import pairs
+            D=np.asarray(A,float)-A490; UP=[(540,700),(650,700),(600,800),(540,860),(680,860),(600,920)]; mk=lambda *g:TPS(UP+pairs(f,*g)[0],UP+[tuple(np.array(q)-D) for q in pairs(f,*g)[1]],3.); W=lambda w:(lambda P:w(np.asarray(P,float).reshape(-1,2)).reshape(np.shape(P)))
+            all_=W(mk('HIP','MORE','POUCH','SWORD')); S_.one=None; S_.d=.20; S_.hatch=f!=470; figure(S_,dict(body=W(mk('HIP','MORE')),belts=all_,sword=all_,locks=W(lockwarp(f))),lambda s:hair47(s,f,D)); return
         dL,dR=[np.array(q,float) for q in S13SWAY.get(f,((0,0),(0,0)))]
         S_.one=None; S_.d=.20; figure(S_,dict(hair=lambda P:np.asarray(P,float)+(dL+(dR-dL)*ss(560,640,np.asarray(P)[...,:1]))*ss(690,1080,np.asarray(P)[...,1:2])) if f in S13SWAY else None); return
     ck=(S13KEY[f],A490+(A-at(S13KEY[f])),1.) if f in S13KEY else None; dL,dR=[np.array(q,float) for q in S13SWAY.get(f,((0,0),(0,0)))]

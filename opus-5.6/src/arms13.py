@@ -1,7 +1,7 @@
 """S13, the landing: sleeves, slipped coat collar, frills and hands of the stills 459, 462, 465, 468, read from 4x ruler grids.
 cR = arm at the right of the picture, cL = arm at the left (behind the body), lap = white band and coat collar over the arm (in front of the body)."""
 from fig490 import *
-KL=(.728,.746,.800); KS=(.594,.602,.650); KD=(.462,.480,.512); HD=(.985,.880,.822); HS_=(.952,.800,.735); IC=(.060,.070,.110); WB=(.860,.830,.800)
+KL=(.705,.731,.777); KS=(.594,.602,.650); KD=(.462,.480,.512); HD=(.985,.880,.822); HS_=(.952,.800,.735); IC=(.060,.070,.110); WB=(.860,.830,.800)
 def pc(s,k,t,ct,col,w=1.1,b=3.): s.a(k,t,ct,w,b); s.fill(t,col,1.,0); return s
 def st_(s,*a,**q):
     """strip of the coat that runs on into its skirt: shares the skirt's line number, so no seam is inked"""

@@ -1,8 +1,8 @@
 # Claude Opus 5.6 — Pure-Code Recreation
 
-Custom GLSL deferred cel-shading renderer running on Blender's headless `gpu` module (`G-buffer -> 3072×3072 shadow map -> ink edge detection -> toon composite -> 2× SSAA downsample` from `2160×3840` to `1080×1920`, `24 fps`, `497 frames`).
+Custom GLSL deferred cel-shading renderer running on Blender's headless `gpu` module (`G-buffer -> 3072×3072 shadow map -> ink edge detection with dynamic silhouette pen pressure -> toon composite -> 2× SSAA downsample` from `2160×3840` to `1080×1920`, `24 fps`, `497 frames`).
 
-Zero downloaded 3D models, zero textures, zero reference video frames — 100% Python + GLSL source code.
+Zero downloaded 3D models, zero textures, zero reference video frames — 100% Python + GLSL source code (`138` files, completed final autonomous run).
 
 ## Prerequisites
 
@@ -31,4 +31,4 @@ Produces `output.mp4` (`1080×1920`, `24 fps`, `497 frames`, `20.708 s`, silent 
 
 - `src/rend.py` — Custom GLSL shaders & deferred cel-shading pipeline (no EEVEE/Cycles scene graph needed)
 - `src/geo.py`, `src/mats.py`, `src/haze.py` — Procedural mesh/stroke primitives, palette definitions, and atmospheric haze
-- `src/timing.py`, `src/shots_*.py`, `src/s*.py`, `src/fig*.py`, `src/turn*.py` — Autonomous shot choreography, procedural geometry, and paint-buildup geometry across all 13 shots
+- `src/timing.py`, `src/shots_*.py`, `src/s*.py`, `src/fig*.py`, `src/turn*.py`, `src/touch*.py`, `src/press_tab.py` — Autonomous shot choreography, procedural geometry, and paint-buildup refinement across all 13 shots
