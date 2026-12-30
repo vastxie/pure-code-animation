@@ -1,0 +1,21 @@
+# Render outputs & temporary build artifacts
+*.mp4
+*.mov
+*.wav
+*.png
+*.jpg
+*.jpeg
+*.blend
+*.blend1
+output.mp4
+verification.json
+temp/
+proof/
+out/
+work/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Built binaries
+astra-6.3/render
